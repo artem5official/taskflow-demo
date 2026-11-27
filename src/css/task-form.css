@@ -1,0 +1,203 @@
+.tf4-tasks-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.tf4-tasks-page .tf3-filter-button,
+.tf4-tasks-page .tf3-action {
+  width: auto;
+}
+
+.tf4-form-section,
+.tf4-feedback {
+  margin-top: 20px;
+  scroll-margin-top: calc(var(--f7-navbar-height) + var(--f7-safe-area-top) + 12px);
+}
+
+.tf4-form-panel {
+  padding: 22px;
+  border: 1px solid #2a405b;
+  border-radius: 15px;
+  background: #142237;
+  color: #edf4ff;
+}
+
+.tf4-form-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.tf4-form-heading h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.25;
+}
+
+.tf4-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+}
+
+.tf4-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tf4-field--wide {
+  grid-column: 1 / -1;
+}
+
+.tf4-field label {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tf4-field :is(input, textarea, select) {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 11px;
+  border: 1px solid #42617d;
+  border-radius: 9px;
+  background: #0c192b;
+  color: #f4f9ff;
+  color-scheme: dark;
+  font: inherit;
+  font-size: 14px;
+}
+
+.tf4-field textarea {
+  min-height: 66px;
+  resize: vertical;
+}
+
+.tf4-field select {
+  appearance: auto;
+}
+
+.tf4-field :is(input, textarea)::placeholder {
+  color: #9fb3ca;
+}
+
+.tf4-field [aria-invalid="true"] {
+  border-color: #ed7184;
+}
+
+.tf4-field-hint {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: #b5c6d9;
+  font-size: 12px;
+}
+
+.tf4-error {
+  margin: 0;
+  color: #ff9fad;
+  font-size: 13px;
+}
+
+.tf4-preview {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px dashed #3b759a;
+  border-radius: 12px;
+  background: #122d42;
+}
+
+.tf4-preview strong {
+  color: var(--taskflow-accent);
+  font-size: 13px;
+}
+
+.tf4-preview p {
+  margin: 6px 0 8px;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.tf4-preview-badges,
+.tf4-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tf4-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid #42617d;
+  border-radius: 9px;
+  background: #20344b;
+  color: #edf4ff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tf4-button:hover {
+  background: #2c4664;
+}
+
+.tf4-button--primary {
+  border-color: #3587a9;
+  background: #12668b;
+  color: #fff;
+}
+
+.tf4-button--primary:hover {
+  background: #177499;
+}
+
+.tf4-button:focus-visible,
+.tf4-field :is(input, textarea, select):focus-visible {
+  outline: 2px solid var(--taskflow-accent);
+  outline-offset: 2px;
+}
+
+.tf4-form-section:focus,
+.tf4-feedback:focus {
+  outline: none;
+}
+
+.tf4-feedback {
+  padding: 12px 15px;
+  border: 1px solid #3b806e;
+  border-radius: 10px;
+  background: #143e34;
+  color: #baf4db;
+}
+
+@media (max-width: 740px) {
+  .tf4-form-panel {
+    padding: 16px;
+  }
+
+  .tf4-form-heading h2 {
+    font-size: 19px;
+  }
+
+  .tf4-form {
+    grid-template-columns: 1fr;
+  }
+}

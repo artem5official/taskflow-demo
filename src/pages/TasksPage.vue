@@ -1,25 +1,35 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import AppTabbar from '../components/AppTabbar.vue';
 import TaskCard from '../components/TaskCard.vue';
-import { taskState, setTaskStatus, setTaskPriority } from '../store/tasks.js';
+import TaskForm from '../components/TaskForm.vue';
+import {
+  addTask,
+  setTaskPriority,
+  setTaskStatus,
+  taskPriorityOptions,
+  taskState,
+  taskStatusOptions,
+  updateTask,
+} from '../store/tasks.js';
 import '../css/task-components.css';
+import '../css/task-form.css';
 
 const selectedStatus = ref('all');
 const selectedPriority = ref('all');
+const formVisible = ref(false);
+const editingId = ref(null);
+const formAnchor = ref(null);
+const feedback = ref('');
+const feedbackAnchor = ref(null);
+const saveError = ref('');
+let formTrigger;
 
-const statusOptions = [
-  { value: 'all', label: 'Усі' },
-  { value: 'todo', label: 'Заплановано' },
-  { value: 'progress', label: 'У роботі' },
-  { value: 'done', label: 'Виконано' },
-];
-const priorityOptions = [
-  { value: 'all', label: 'Усі' },
-  { value: 'low', label: 'Низький' },
-  { value: 'medium', label: 'Середній' },
-  { value: 'high', label: 'Високий' },
-];
+const allOption = { value: 'all', label: 'Усі' };
+const statusOptions = [allOption, ...taskStatusOptions];
+const priorityOptions = [allOption, ...taskPriorityOptions];
+
+const editingTask = computed(() => taskState.tasks.find(task => task.id === editingId.value) ?? null);
 
 const filteredTasks = computed(() => taskState.tasks.filter(task =>
   (selectedStatus.value === 'all' || task.status === selectedStatus.value) &&
@@ -33,17 +43,91 @@ function handleStatusChange(payload) {
 function handlePriorityChange(payload) {
   setTaskPriority(payload);
 }
+
+async function openForm(id = null) {
+  formTrigger = document.activeElement;
+  editingId.value = id;
+  feedback.value = '';
+  saveError.value = '';
+  formVisible.value = true;
+
+  await nextTick();
+  formAnchor.value?.focus({ preventScroll: true });
+  formAnchor.value?.scrollIntoView({ block: 'start' });
+}
+
+function closeForm() {
+  formVisible.value = false;
+  editingId.value = null;
+  saveError.value = '';
+}
+
+async function cancelForm() {
+  closeForm();
+  await nextTick();
+  if (formTrigger instanceof HTMLElement && formTrigger.isConnected) formTrigger.focus();
+}
+
+async function saveTask(data) {
+  const isEditing = editingId.value !== null;
+  const saved = isEditing ? updateTask({ ...data, id: editingId.value }) : addTask(data);
+  if (!saved) {
+    saveError.value = 'Не вдалося зберегти завдання. Перевірте дані форми.';
+    return;
+  }
+
+  closeForm();
+  selectedStatus.value = 'all';
+  selectedPriority.value = 'all';
+  feedback.value = isEditing
+    ? `Завдання «${saved.title}» оновлено.`
+    : `Завдання «${saved.title}» створено.`;
+
+  await nextTick();
+  feedbackAnchor.value?.focus({ preventScroll: true });
+  feedbackAnchor.value?.scrollIntoView({ block: 'start' });
+}
 </script>
 
 <template>
-  <f7-page name="tasks" class="tf3-page">
+  <f7-page name="tasks" class="tf3-page tf4-tasks-page">
     <f7-navbar title="Мої завдання" />
 
     <div class="tf3-container">
-      <section class="tf3-hero">
-        <div class="tf3-eyebrow">TASKFLOW / TASK MANAGER</div>
-        <h1>Мої завдання</h1>
-        <p>Керуйте завданнями, статусами та пріоритетами.</p>
+      <section class="tf3-hero tf4-tasks-hero">
+        <div>
+          <div class="tf3-eyebrow">TASKFLOW / TASK MANAGER</div>
+          <h1>Мої завдання</h1>
+          <p>Керуйте завданнями, статусами та пріоритетами.</p>
+        </div>
+        <button
+          type="button"
+          class="tf4-button tf4-button--primary"
+          :aria-expanded="formVisible && editingId === null"
+          @click="openForm()"
+        >
+          Додати завдання
+        </button>
+      </section>
+
+      <p v-if="feedback" ref="feedbackAnchor" class="tf4-feedback" role="status" tabindex="-1">
+        {{ feedback }}
+      </p>
+
+      <section
+        v-if="formVisible"
+        ref="formAnchor"
+        class="tf4-form-section"
+        tabindex="-1"
+        aria-labelledby="task-form-heading"
+      >
+        <TaskForm
+          :key="editingId ?? 'new'"
+          :task="editingTask"
+          :save-error="saveError"
+          @save="saveTask"
+          @cancel="cancelForm"
+        />
       </section>
 
       <section class="tf3-filters" aria-label="Фільтри завдань">
@@ -98,8 +182,10 @@ function handlePriorityChange(payload) {
             v-for="task in filteredTasks"
             :key="task.id"
             :task="task"
+            editable
             @status-change="handleStatusChange"
             @priority-change="handlePriorityChange"
+            @edit="openForm"
           />
         </div>
         <div v-else class="tf3-empty" role="status">

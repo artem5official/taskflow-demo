@@ -5,9 +5,10 @@ import PriorityBadge from './PriorityBadge.vue';
 
 const props = defineProps({
   task: { type: Object, required: true },
+  editable: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['status-change', 'priority-change']);
+const emit = defineEmits(['status-change', 'priority-change', 'edit']);
 const statusSequence = ['todo', 'progress', 'done'];
 const prioritySequence = ['low', 'medium', 'high'];
 
@@ -80,6 +81,15 @@ function changePriority() {
           @click="changePriority"
         >
           Змінити пріоритет
+        </button>
+        <button
+          v-if="editable"
+          type="button"
+          class="tf3-action"
+          :aria-label="'Редагувати: ' + task.title"
+          @click="emit('edit', task.id)"
+        >
+          Редагувати
         </button>
       </div>
     </f7-card-content>
