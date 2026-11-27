@@ -1,0 +1,141 @@
+.tf5-controls {
+  margin-top: 20px;
+  padding: 20px;
+  border: 1px solid #2a405b;
+  border-radius: 15px;
+  background: #142237;
+  color: #edf4ff;
+}
+
+.tf5-controls-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.tf5-controls-heading h2,
+.tf5-delete-dialog h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+.tf5-controls-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 0.65fr)) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.tf5-control {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tf5-control :is(input, select) {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 10px;
+  border: 1px solid #42617d;
+  border-radius: 9px;
+  background: #0c192b;
+  color: #f4f9ff;
+  color-scheme: dark;
+  font: inherit;
+  font-weight: 400;
+}
+
+.tf5-control select {
+  appearance: auto;
+}
+
+.tf5-control input::placeholder {
+  color: #9fb3ca;
+}
+
+.tf5-control :is(input, select):focus-visible {
+  outline: 2px solid var(--taskflow-accent);
+  outline-offset: 2px;
+}
+
+.tf3-action.tf5-danger {
+  border-color: #925769;
+  background: #462635;
+  color: #ffd7e0;
+}
+
+.tf3-action.tf5-danger:hover {
+  background: #633043;
+}
+
+.tf5-empty p {
+  margin: 0;
+}
+
+.tf5-empty .tf4-button {
+  margin-top: 12px;
+}
+
+.tf5-delete-dialog {
+  box-sizing: border-box;
+  width: min(440px, calc(100% - 32px));
+  padding: 22px;
+  border: 1px solid #42617d;
+  border-radius: 15px;
+  background: #142237;
+  color: #edf4ff;
+  box-shadow: 0 20px 56px rgb(0 0 0 / 38%);
+}
+
+.tf5-delete-dialog::backdrop {
+  background: rgb(5 11 21 / 78%);
+}
+
+.tf5-delete-dialog p {
+  margin: 12px 0 20px;
+  color: #c7d8ee;
+  overflow-wrap: anywhere;
+}
+
+.tf5-delete-dialog .tf4-form-actions {
+  justify-content: flex-end;
+}
+
+.tf5-delete-confirm {
+  border-color: #a54f65;
+  background: #7d3045;
+  color: #fff;
+}
+
+.tf5-delete-confirm:hover {
+  background: #943752;
+}
+
+@media (max-width: 900px) {
+  .tf5-controls-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tf5-search,
+  .tf5-sort {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 480px) {
+  .tf5-controls {
+    padding: 16px;
+  }
+
+  .tf5-controls-grid {
+    grid-template-columns: 1fr;
+  }
+}

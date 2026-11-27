@@ -113,14 +113,13 @@ async function submitForm() {
       </div>
 
       <div class="tf4-field">
-        <label for="task-form-date">Дата завершення *</label>
+        <label for="task-form-date">Дата завершення</label>
         <input
           id="task-form-date"
           v-model="form.dueDate"
           type="date"
           :aria-invalid="Boolean(errors.dueDate)"
           :aria-describedby="errors.dueDate ? 'task-date-error' : undefined"
-          required
         />
         <p v-if="errors.dueDate" id="task-date-error" class="tf4-error">{{ errors.dueDate }}</p>
       </div>

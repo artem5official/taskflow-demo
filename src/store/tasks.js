@@ -11,7 +11,7 @@ export const taskPriorityOptions = [
   { value: 'medium', label: 'Середній' },
   { value: 'high', label: 'Високий' },
 ];
-export const taskTextLimits = { titleMin: 3, titleMax: 80, descriptionMax: 300 };
+export const taskTextLimits = { titleMin: 3, titleMax: 80, descriptionMax: 500 };
 
 const allowedStatuses = taskStatusOptions.map(option => option.value);
 const allowedPriorities = taskPriorityOptions.map(option => option.value);
@@ -34,7 +34,7 @@ function isValidDueDate(value) {
 }
 
 export function validateTaskData(data) {
-  const { title, description, status, priority, dueDate } = data ?? {};
+  const { title, description, status, priority, dueDate = '' } = data ?? {};
   const task = { title: trimInput(title), description: trimInput(description), status, priority, dueDate };
   const errors = {};
 
@@ -51,7 +51,7 @@ export function validateTaskData(data) {
   }
   if (!allowedStatuses.includes(status)) errors.status = 'Оберіть коректний статус.';
   if (!allowedPriorities.includes(priority)) errors.priority = 'Оберіть коректний пріоритет.';
-  if (!isValidDueDate(dueDate)) errors.dueDate = 'Укажіть коректну дату завершення.';
+  if (dueDate !== '' && !isValidDueDate(dueDate)) errors.dueDate = 'Укажіть коректну дату завершення.';
 
   return { task, errors };
 }
@@ -87,4 +87,12 @@ export function setTaskPriority({ id, priority }) {
   if (!allowedPriorities.includes(priority)) return;
   const task = taskState.tasks.find(item => item.id === id);
   if (task) task.priority = priority;
+}
+
+export function deleteTask(id) {
+  const index = taskState.tasks.findIndex(task => task.id === id);
+  if (index === -1) return false;
+
+  taskState.tasks.splice(index, 1);
+  return true;
 }
