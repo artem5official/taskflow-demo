@@ -1,25 +1,32 @@
 <script setup>
+import { storeToRefs } from 'pinia';
 import { computed, nextTick, ref } from 'vue';
 import AppTabbar from '../components/AppTabbar.vue';
 import TaskCard from '../components/TaskCard.vue';
 import TaskForm from '../components/TaskForm.vue';
 import TaskListControls from '../components/TaskListControls.vue';
-import {
-  addTask,
-  deleteTask,
-  setTaskPriority,
-  setTaskStatus,
-  taskState,
-  updateTask,
-} from '../store/tasks.js';
+import { defaultProjectId, projectTitleLimits, useProjectsStore } from '../store/projects.js';
+import { taskPriorityOptions, taskStatusOptions, useTasksStore } from '../store/tasks.js';
 import '../css/task-components.css';
 import '../css/task-form.css';
 import '../css/task-list.css';
 
-const searchText = ref('');
-const selectedStatus = ref('all');
-const selectedPriority = ref('all');
-const sortOrder = ref('newest');
+const taskStore = useTasksStore();
+const projectStore = useProjectsStore();
+const {
+  tasks,
+  totalTasks,
+  visibleTasks,
+  searchText,
+  selectedStatus,
+  selectedPriority,
+  selectedProject,
+  sortOrder,
+} = storeToRefs(taskStore);
+const { projects, projectCount } = storeToRefs(projectStore);
+
+const newProjectTitle = ref('');
+const projectError = ref('');
 const formVisible = ref(false);
 const editingId = ref(null);
 const formAnchor = ref(null);
@@ -30,38 +37,29 @@ const deleteDialog = ref(null);
 const pendingDeletion = ref(null);
 let formTrigger;
 
-const priorityRank = { high: 0, medium: 1, low: 2 };
-const ukrainianCollator = new Intl.Collator('uk-UA');
-const newestFirst = (a, b) => b.id - a.id;
-const taskComparators = {
-  newest: newestFirst,
-  title: (a, b) => ukrainianCollator.compare(a.title, b.title) || a.id - b.id,
-  priority: (a, b) => priorityRank[a.priority] - priorityRank[b.priority] || newestFirst(a, b),
-  dueDate: (a, b) => {
-    if (!a.dueDate && b.dueDate) return 1;
-    if (a.dueDate && !b.dueDate) return -1;
-    return (a.dueDate ?? '').localeCompare(b.dueDate ?? '') || newestFirst(a, b);
-  },
-};
-
-const editingTask = computed(() => taskState.tasks.find(task => task.id === editingId.value) ?? null);
-
-const visibleTasks = computed(() => {
-  const term = searchText.value.trim().toLocaleLowerCase('uk-UA');
-  const matchingTasks = taskState.tasks.filter(task => {
-    const text = `${task.title} ${task.description ?? ''}`.toLocaleLowerCase('uk-UA');
-    const matchesStatus = selectedStatus.value === 'all' || task.status === selectedStatus.value;
-    const matchesPriority = selectedPriority.value === 'all' || task.priority === selectedPriority.value;
-    return text.includes(term) && matchesStatus && matchesPriority;
-  });
-  return matchingTasks.sort(taskComparators[sortOrder.value] ?? newestFirst);
+const editingTask = computed(() => tasks.value.find(task => task.id === editingId.value) ?? null);
+const newTaskProject = computed(() => selectedProject.value === 'all' ? defaultProjectId : selectedProject.value);
+const projectTaskCounts = computed(() => {
+  const counts = new Map();
+  for (const task of tasks.value) {
+    counts.set(task.projectId, (counts.get(task.projectId) ?? 0) + 1);
+  }
+  return counts;
 });
 
-function resetFilters() {
-  searchText.value = '';
-  selectedStatus.value = 'all';
-  selectedPriority.value = 'all';
-  sortOrder.value = 'newest';
+function createProject() {
+  const project = projectStore.addProject(newProjectTitle.value);
+  if (!project) {
+    const { min, max } = projectTitleLimits;
+    projectError.value = newProjectTitle.value.length < min || newProjectTitle.value.length > max
+      ? `Назва проєкту має містити від ${min} до ${max} символів.`
+      : 'Проєкт із такою назвою вже існує.';
+    return;
+  }
+
+  newProjectTitle.value = '';
+  projectError.value = '';
+  selectedProject.value = project.id;
 }
 
 async function openForm(id = null) {
@@ -97,21 +95,20 @@ async function announce(message) {
 
 async function saveTask(data) {
   const isEditing = editingId.value !== null;
-  const saved = isEditing ? updateTask({ ...data, id: editingId.value }) : addTask(data);
+  const saved = isEditing ? taskStore.updateTask({ ...data, id: editingId.value }) : taskStore.addTask(data);
   if (!saved) {
     saveError.value = 'Не вдалося зберегти завдання. Перевірте дані форми.';
     return;
   }
 
   closeForm();
-  if (!isEditing) resetFilters();
   await announce(isEditing
     ? `Завдання «${saved.title}» оновлено.`
     : `Завдання «${saved.title}» створено.`);
 }
 
 async function requestDeletion(id) {
-  const task = taskState.tasks.find(item => item.id === id);
+  const task = tasks.value.find(item => item.id === id);
   if (!task) return;
 
   pendingDeletion.value = task;
@@ -122,7 +119,7 @@ async function requestDeletion(id) {
 async function confirmDeletion() {
   const task = pendingDeletion.value;
   deleteDialog.value?.close();
-  if (!task || !deleteTask(task.id)) return;
+  if (!task || !taskStore.deleteTask(task.id)) return;
 
   if (editingId.value === task.id) closeForm();
   await announce(`Завдання «${task.title}» видалено.`);
@@ -164,18 +161,56 @@ async function confirmDeletion() {
         <TaskForm
           :key="editingId ?? 'new'"
           :task="editingTask"
+          :projects="projects"
+          :default-project="newTaskProject"
           :save-error="saveError"
           @save="saveTask"
           @cancel="cancelForm"
         />
       </section>
 
+      <section class="tf5-controls" aria-labelledby="projects-heading">
+        <div class="tf5-controls-heading">
+          <h2 id="projects-heading">Мої проєкти</h2>
+          <span class="tf3-counter" role="status">Проєктів: {{ projectCount }}</span>
+        </div>
+        <ul class="tf6-project-list">
+          <li v-for="project in projects" :key="project.id">
+            <span>{{ project.title }}</span>
+            <strong :aria-label="'Завдань: ' + (projectTaskCounts.get(project.id) ?? 0)">
+              {{ projectTaskCounts.get(project.id) ?? 0 }}
+            </strong>
+          </li>
+        </ul>
+        <form class="tf6-project-form" novalidate @submit.prevent="createProject">
+          <div class="tf5-control">
+            <label for="new-project-title">Назва нового проєкту</label>
+            <input
+              id="new-project-title"
+              v-model.trim="newProjectTitle"
+              type="text"
+              :maxlength="projectTitleLimits.max"
+              :aria-invalid="Boolean(projectError)"
+              :aria-describedby="projectError ? 'new-project-error' : undefined"
+              required
+              @input="projectError = ''"
+            />
+          </div>
+          <button type="submit" class="tf4-button">Додати проєкт</button>
+          <p v-if="projectError" id="new-project-error" class="tf4-error" role="alert">{{ projectError }}</p>
+        </form>
+      </section>
+
       <TaskListControls
         v-model:search="searchText"
         v-model:status="selectedStatus"
         v-model:priority="selectedPriority"
+        v-model:project="selectedProject"
         v-model:sort="sortOrder"
-        @reset="resetFilters"
+        :projects="projects"
+        :status-options="taskStatusOptions"
+        :priority-options="taskPriorityOptions"
+        @reset="taskStore.resetFilters"
       />
 
       <section class="tf3-section">
@@ -185,7 +220,7 @@ async function confirmDeletion() {
             <h2>Список завдань</h2>
           </div>
           <div class="tf3-counter" aria-live="polite">
-            Показано: {{ visibleTasks.length }} із {{ taskState.tasks.length }}
+            Показано: {{ visibleTasks.length }} із {{ totalTasks }}
           </div>
         </div>
 
@@ -194,17 +229,18 @@ async function confirmDeletion() {
             v-for="task in visibleTasks"
             :key="task.id"
             :task="task"
+            :project-title="projectStore.projectTitle(task.projectId)"
             editable
-            @status-change="setTaskStatus"
-            @priority-change="setTaskPriority"
+            @status-change="taskStore.setTaskStatus"
+            @priority-change="taskStore.setTaskPriority"
             @edit="openForm"
             @delete="requestDeletion"
           />
         </div>
         <div v-else class="tf3-empty tf5-empty">
-          <template v-if="taskState.tasks.length">
+          <template v-if="totalTasks">
             <p>За поточними умовами завдань не знайдено.</p>
-            <button type="button" class="tf4-button" @click="resetFilters">Показати всі завдання</button>
+            <button type="button" class="tf4-button" @click="taskStore.resetFilters">Показати всі завдання</button>
           </template>
           <p v-else>Список порожній. Натисніть «Додати завдання», щоб створити перший запис.</p>
         </div>

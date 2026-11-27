@@ -6,6 +6,8 @@ import { taskPriorityOptions, taskStatusOptions, taskTextLimits, validateTaskDat
 
 const props = defineProps({
   task: { type: Object, default: null },
+  projects: { type: Array, required: true },
+  defaultProject: { type: String, required: true },
   saveError: { type: String, default: '' },
 });
 const emit = defineEmits(['save', 'cancel']);
@@ -15,12 +17,19 @@ const form = reactive({
   description: props.task?.description ?? '',
   status: props.task?.status ?? 'todo',
   priority: props.task?.priority ?? 'medium',
+  projectId: props.task?.projectId ?? props.defaultProject,
   dueDate: props.task?.dueDate ?? '',
 });
 const isEditing = computed(() => props.task !== null);
 const formElement = ref(null);
 const showErrors = ref(false);
-const validation = computed(() => validateTaskData(form));
+const validation = computed(() => {
+  const result = validateTaskData(form);
+  if (!props.projects.some(project => project.id === form.projectId)) {
+    result.errors.projectId = 'Оберіть наявний проєкт.';
+  }
+  return result;
+});
 const errors = computed(() => showErrors.value ? validation.value.errors : {});
 
 async function submitForm() {
@@ -113,6 +122,22 @@ async function submitForm() {
       </div>
 
       <div class="tf4-field">
+        <label for="task-form-project">Проєкт *</label>
+        <select
+          id="task-form-project"
+          v-model="form.projectId"
+          :aria-invalid="Boolean(errors.projectId)"
+          :aria-describedby="errors.projectId ? 'task-project-error' : undefined"
+          required
+        >
+          <option v-for="project in projects" :key="project.id" :value="project.id">
+            {{ project.title }}
+          </option>
+        </select>
+        <p v-if="errors.projectId" id="task-project-error" class="tf4-error">{{ errors.projectId }}</p>
+      </div>
+
+      <div class="tf4-field">
         <label for="task-form-date">Дата завершення</label>
         <input
           id="task-form-date"
@@ -124,7 +149,7 @@ async function submitForm() {
         <p v-if="errors.dueDate" id="task-date-error" class="tf4-error">{{ errors.dueDate }}</p>
       </div>
 
-      <div class="tf4-preview" aria-live="polite">
+      <div class="tf4-preview tf4-field--wide" aria-live="polite">
         <strong>Попередній перегляд</strong>
         <p>{{ form.title || 'Назва нового завдання' }}</p>
         <div class="tf4-preview-badges">
