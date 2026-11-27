@@ -2,6 +2,10 @@
   --taskflow-primary: #2563eb;
   --taskflow-success: #059669;
   --taskflow-radius: 14px;
+  --taskflow-wide-content: 1180px;
+  --taskflow-nav-surface: #142237;
+  --taskflow-nav-border: #2a405b;
+  --taskflow-accent: #7fe0ff;
 }
 
 body {
@@ -220,11 +224,42 @@ body {
   font-size: 13px;
 }
 
-/* Нижня навігація */
+/* Навігація */
+
+.navbar,
+.app-tabbar {
+  --f7-glass-bg-color: var(--taskflow-nav-surface);
+  --f7-glass-shadow: inset 0 0 0 1px var(--taskflow-nav-border);
+}
+
+.navbar {
+  --f7-navbar-bg-color: var(--taskflow-nav-surface);
+  --f7-navbar-border-color: var(--taskflow-nav-border);
+  --f7-navbar-text-color: #edf4ff;
+  --f7-navbar-link-color: var(--taskflow-accent);
+  background-color: var(--f7-navbar-bg-color);
+}
+
+.navbar .navbar-inner {
+  right: 0;
+  max-width: var(--taskflow-wide-content);
+  margin-inline: auto;
+}
+
+.navbar .link:focus-visible,
+.app-tabbar .link:focus-visible {
+  outline: 2px solid var(--taskflow-accent);
+  outline-offset: -2px;
+}
 
 .app-tabbar {
   --f7-toolbar-height: 64px;
+  --f7-toolbar-inner-padding-left: 8px;
+  --f7-toolbar-inner-padding-right: 8px;
   --f7-toolbar-link-line-height: 1.2;
+  --f7-toolbar-bg-color: var(--taskflow-nav-surface);
+  --f7-toolbar-border-color: var(--taskflow-nav-border);
+  background-color: var(--f7-toolbar-bg-color);
 }
 
 .app-tabbar .toolbar-inner {
@@ -232,17 +267,20 @@ body {
   left: 0;
   right: 0;
   margin: 0 auto;
+  gap: 6px;
 }
 
-.app-tabbar .link {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+.app-tabbar.tabbar .link {
   gap: 4px;
   min-width: 0;
-  color: #64748b;
-  text-transform: none;
+  height: 48px;
+  padding-inline: 4px;
+  border-radius: 12px;
+  color: #aabed5;
+}
+
+.app-tabbar.tabbar .link:hover {
+  background-color: #20344b;
 }
 
 .app-tabbar .link .icon {
@@ -250,12 +288,13 @@ body {
 }
 
 .app-tab-label {
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
-.app-tabbar .app-link-active {
-  color: var(--taskflow-primary);
+.app-tabbar.tabbar .link.app-link-active {
+  background-color: #1c3c54;
+  color: var(--taskflow-accent);
 }
 
 /* Вузькі екрани */
@@ -284,6 +323,6 @@ body {
   }
 
   .app-tab-label {
-    font-size: 10px;
+    font-size: 11px;
   }
 }

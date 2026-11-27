@@ -4,7 +4,7 @@
       href="/"
       :class="{ 'app-link-active': active === 'home' }"
     >
-      <f7-icon f7="house_fill" />
+      <f7-icon f7="house_fill" aria-hidden="true" />
       <span class="app-tab-label">Головна</span>
     </f7-link>
 
@@ -12,7 +12,7 @@
       href="/tasks/"
       :class="{ 'app-link-active': active === 'tasks' }"
     >
-      <f7-icon f7="square_list_fill" />
+      <f7-icon f7="square_list_fill" aria-hidden="true" />
       <span class="app-tab-label">Завдання</span>
     </f7-link>
 
@@ -20,7 +20,7 @@
       href="/about/"
       :class="{ 'app-link-active': active === 'about' }"
     >
-      <f7-icon f7="info_circle_fill" />
+      <f7-icon f7="info_circle_fill" aria-hidden="true" />
       <span class="app-tab-label">Про застосунок</span>
     </f7-link>
   </f7-toolbar>

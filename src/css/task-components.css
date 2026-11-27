@@ -9,7 +9,7 @@
 .tf3-container {
   box-sizing: border-box;
   width: 100%;
-  max-width: 1180px;
+  max-width: var(--taskflow-wide-content);
   margin: 0 auto;
   padding: 20px 18px 110px;
   color: #edf4ff;
@@ -87,6 +87,11 @@
   margin: 6px 0 0;
   color: #f3f7ff;
   font-size: 21px;
+}
+
+.tf3-section-heading .button-outline {
+  --f7-button-text-color: var(--taskflow-accent);
+  --f7-button-outline-border-color: #3a6b85;
 }
 
 .tf3-task-grid {
