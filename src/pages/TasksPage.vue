@@ -7,9 +7,17 @@ import TaskForm from '../components/TaskForm.vue';
 import TaskListControls from '../components/TaskListControls.vue';
 import { defaultProjectId, projectTitleLimits, useProjectsStore } from '../store/projects.js';
 import { taskPriorityOptions, taskStatusOptions, useTasksStore } from '../store/tasks.js';
+import { persistenceState, retrySave } from '../services/persistence.js';
 import '../css/task-components.css';
 import '../css/task-form.css';
 import '../css/task-list.css';
+import '../css/persistence.css';
+
+const persistenceMessages = {
+  loading: 'Завантаження локальних даних…',
+  saving: 'Збереження змін…',
+  saved: 'Усі зміни збережено.',
+};
 
 const taskStore = useTasksStore();
 const projectStore = useProjectsStore();
@@ -146,6 +154,16 @@ async function confirmDeletion() {
           Додати завдання
         </button>
       </section>
+
+      <div class="tf7-persistence" :data-state="persistenceState.status">
+        <p role="status">
+          <strong>Локальне збереження</strong>
+          <span>{{ persistenceState.error || persistenceMessages[persistenceState.status] }}</span>
+        </p>
+        <button v-if="persistenceState.canRetry" type="button" class="tf4-button" @click="retrySave">
+          Повторити збереження
+        </button>
+      </div>
 
       <p v-if="feedback" ref="feedbackAnchor" class="tf4-feedback" role="status" tabindex="-1">
         {{ feedback }}
