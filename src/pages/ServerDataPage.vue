@@ -243,29 +243,46 @@ function removeTask(item) {
   padding: 14px;
   margin: 0 0 12px;
   overflow-wrap: anywhere;
-  border: 1px solid var(--f7-list-item-border-color, #8293a8);
-  background: var(--f7-card-bg-color, var(--f7-page-bg-color));
+  border: 1px solid var(--taskflow-nav-border);
+  background: var(--taskflow-nav-surface);
   border-radius: 12px;
 }
 .server-data__card h3, .server-data__card p { margin: 0; }
-.server-data__muted { color: var(--f7-list-item-after-text-color, #77859a); }
-.server-data__error { color: var(--f7-color-red, #e74a45); }
+.server-data__muted { color: #aabed5; }
+.server-data__error { color: #ff9fad; }
 .server-data__fields > label { flex: 1 1 7rem; }
-.server-data label { display: grid; gap: 5px; }
+.server-data label { display: grid; gap: 5px; color: #d7e5f7; }
 .server-data input, .server-data textarea, .server-data select, .server-data button {
   box-sizing: border-box;
   min-height: 40px;
   padding: 8px 10px;
-  border: 1px solid var(--f7-list-item-border-color, #8293a8);
+  border: 1px solid #58748f;
   border-radius: 7px;
-  color: inherit;
-  background: var(--f7-page-bg-color);
+  color: #edf4ff;
   font: inherit;
 }
-.server-data input, .server-data textarea, .server-data select { width: 100%; }
-.server-data button { cursor: pointer; background: var(--f7-theme-color, #007aff); color: #fff; }
-.server-data button.server-data__secondary { background: transparent; color: inherit; }
-.server-data button.server-data__danger { background: transparent; color: var(--f7-color-red, #e74a45); }
+.server-data :is(input, textarea, select) {
+  width: 100%;
+  min-width: 0;
+  background: #0c192b;
+  color-scheme: dark;
+}
+.server-data select { appearance: auto; }
+.server-data button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  cursor: pointer;
+  background: #12668b;
+  color: #fff;
+}
+.server-data button.server-data__secondary { background: #20344b; color: #edf4ff; }
+.server-data button.server-data__danger { background: transparent; color: #ff9fad; }
+.server-data :is(input, textarea, select, button):focus-visible {
+  outline: 2px solid var(--taskflow-accent);
+  outline-offset: 2px;
+}
 .server-data button:disabled { opacity: .55; cursor: default; }
 @media (max-width: 760px) {
   .server-data__columns { grid-template-columns: 1fr; gap: 8px; }
