@@ -24,6 +24,7 @@ const { totalTasks, completedTasks, progressTasks, activeTasks } = storeToRefs(t
         <div class="tf3-eyebrow">TASKFLOW / DASHBOARD</div>
         <h1>Панель керування</h1>
         <p>Контролюйте виконання завдань та їхні пріоритети.</p>
+        <f7-link href="/server-data/">Серверні дані</f7-link>
       </section>
 
       <section class="tf3-stat-grid" aria-label="Статистика завдань">

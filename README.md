@@ -1,4 +1,4 @@
-# TaskFlow — практична робота 2.12
+# TaskFlow — практична робота 2.13
 
 Пухайло Артем, група С-45.
 
@@ -37,20 +37,54 @@ npm run preview
 
 Для офлайн-перевірки відкрий preview онлайн, дочекайся активації Service Worker і перемкни Network у режим Offline. Після перезавантаження зміни в завданнях і проєктах зберігатимуться локально.
 
-## REST API
+## Серверні дані в Cloudflare D1
 
-Клієнт Vue і далі запускається з кореня репозиторію. Окремий Cloudflare Worker розміщено в каталозі taskflow-api. Для запуску сервера відкрий другий термінал у корені репозиторію:
+Практична 2.13 додає сторінку «Серверні дані» з окремими списками та формами
+проєктів і завдань. Відкрий її з головної сторінки TaskFlow. Звичайні вкладки
+TaskFlow продовжують працювати з Pinia та IndexedDB.
+
+### Локальний запуск
+
+У терміналі Worker:
 
     cd taskflow-api
     npm ci
+    npx wrangler d1 migrations apply taskflow-db --local
     npm run dev
 
-Відкрий http://localhost:8787/api/health для перевірки доступності. Worker повертає демонстраційні завдання через GET /api/tasks і GET /api/tasks/{id}. Список підтримує параметри status і q. POST /api/tasks/validate перевіряє JSON і повертає нормалізовані дані.
+У другому терміналі, з кореня репозиторію:
 
-Для перевірки з клієнта відкрий http://localhost:5173/ та виконай у Chrome DevTools Console:
+    npm ci
+    npm run dev -- --port 5173 --strictPort
 
-    const api = await import('/src/services/taskflowApi.js')
-    await api.getTasks({ status: 'done' })
-    await api.validateTask({ title: 'Перевірити API', priority: 'high' })
+Worker приймає запити на http://localhost:8787. Локальний D1 зберігається
+в taskflow-api/.wrangler/state. Для нього вже задано ідентифікатор розробки.
+Файл .env.example показує, як задати іншу адресу Worker через VITE_API_URL.
 
-Тести HTTP-контракту запускаються з папки taskflow-api командою npm test -- --run.
+Якщо порти попередньої практичної зайняті, запусти Worker на 8790, а Vite на 5174.
+Команди PowerShell для двох терміналів:
+
+    cd taskflow-api
+    npm.cmd run dev -- --ip 127.0.0.1 --port 8790 --var "DEV_ORIGIN:http://localhost:5174"
+
+    $env:VITE_API_URL = 'http://localhost:8790'
+    npm.cmd run dev -- --host localhost --port 5174 --strictPort
+
+### Маршрути і перевірка
+
+GET /api/health перевіряє прив’язку DB. GET і POST для /api/projects та
+/api/tasks читають список і створюють записи. GET, PUT і DELETE за адресою з ID
+читають, повністю оновлюють та видаляють конкретний запис. Після видалення
+проєкту його завдання залишаються зі значенням projectId = null.
+
+Список завдань підтримує фільтр GET /api/tasks?status=done і пошук
+GET /api/tasks?q=звіт. Дозволені статуси: todo, in_progress і done.
+Фільтр та пошук можна поєднати.
+
+    cd taskflow-api
+    npm test -- --run
+
+Щоб перевірити постійне збереження, створи проєкт і завдання на сторінці
+«Серверні дані», перезапусти Worker і натисни «Оновити дані». Для перевірок
+використовуй локальний режим Wrangler. Публічне розгортання CRUD API буде
+доречним після додавання контролю доступу.

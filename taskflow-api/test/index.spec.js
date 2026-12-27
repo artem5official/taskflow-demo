@@ -1,92 +1,93 @@
-import { SELF } from 'cloudflare:test';
-import { describe, expect, it } from 'vitest';
+import { applyD1Migrations, env, SELF } from 'cloudflare:test';
+import { beforeAll, describe, expect, it } from 'vitest';
 
-const apiUrl = 'http://localhost:8787';
-const origin = 'http://localhost:5173';
-
-function request(path, options) {
-  return SELF.fetch(`${apiUrl}${path}`, options);
-}
-
-function validate(body) {
-  return request('/api/tasks/validate', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body,
+function request(path, method = 'GET', body, headers = {}) {
+  return SELF.fetch('http://localhost/api' + path, {
+    method,
+    headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
 
-describe('TaskFlow REST API', () => {
-  it.each([
-    ['/api/health', 200, { status: 'ok', service: 'taskflow-api' }],
-    ['/api/tasks', 200, { total: 3 }],
-    ['/api/tasks?status=done', 200, { total: 1, data: [{ status: 'done' }] }],
-    ['/api/tasks?q=kanban', 200, { total: 1, data: [{ id: 2 }] }],
-    ['/api/tasks/1', 200, { data: { id: 1 } }],
-    ['/api/tasks/999', 404, { error: 'Not Found' }],
-    ['/api/unknown', 404, { error: 'Not Found' }],
-    ['/api/tasks?status=invalid', 422, { fields: { status: expect.any(String) } }],
-  ])('GET %s returns %s', async (path, status, payload) => {
-    const response = await request(path);
+async function data(path, status, method, body) {
+  const response = await request(path, method, body);
+  expect(response.status).toBe(status);
+  return (await response.json()).data;
+}
 
-    expect(response.status).toBe(status);
-    expect(response.headers.get('Content-Type')).toBe('application/json; charset=utf-8');
-    expect(response.headers.get('Cache-Control')).toBe('no-store');
-    expect(await response.json()).toMatchObject(payload);
-  });
+beforeAll(() => applyD1Migrations(env.DB, env.TEST_MIGRATIONS));
 
-  it('normalizes a valid task without adding it to the list', async () => {
-    const response = await validate(JSON.stringify({ title: '  Перевірити API  ' }));
-
+describe('TaskFlow D1', () => {
+  it('checks the D1 connection', async () => {
+    const response = await request('/health');
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
-      valid: true,
-      normalized: { title: 'Перевірити API', description: '', status: 'todo', priority: 'medium' },
+    expect(await response.json()).toEqual({ status: 'ok', database: 'connected' });
+  });
+
+  it('stores projects and tasks, then clears the foreign key when deleting a project', async () => {
+    const project = await data('/projects', 201, 'POST', { name: 'Навчальний проєкт' });
+    expect(await data('/projects/' + project.id, 200)).toEqual(project);
+    const editedProject = await data('/projects/' + project.id, 200, 'PUT', { name: 'Оновлений проєкт' });
+    expect(editedProject.name).toBe('Оновлений проєкт');
+
+    const task = await data('/tasks', 201, 'POST', { title: 'Виконати роботу', projectId: project.id });
+    expect(task).toMatchObject({ projectId: project.id, status: 'todo', priority: 'medium' });
+    const updated = await data('/tasks/' + task.id, 200, 'PUT', {
+      title: task.title, projectId: project.id, status: 'done', priority: 'high',
     });
-    expect(await (await request('/api/tasks')).json()).toMatchObject({ total: 3 });
+    expect(updated).toMatchObject({ status: 'done', priority: 'high', createdAt: task.createdAt });
+
+    const deleted = await request('/projects/' + project.id, 'DELETE');
+    expect(deleted.status).toBe(204);
+    expect(await deleted.text()).toBe('');
+    expect(await data('/tasks/' + task.id, 200)).toMatchObject({ projectId: null });
+    expect((await request('/tasks/' + task.id, 'DELETE')).status).toBe(204);
+    expect((await request('/tasks/' + task.id)).status).toBe(404);
   });
 
   it.each([
-    ['title', '   '],
-    ['title', 'а'.repeat(121)],
-    ['description', 'а'.repeat(501)],
-    ['status', 'invalid'],
-    ['priority', 'urgent'],
-  ])('reports a validation error for %s', async (field, value) => {
-    const response = await validate(JSON.stringify({ title: 'Перевірити API', [field]: value }));
-
-    expect(response.status).toBe(422);
-    expect(await response.json()).toMatchObject({ fields: { [field]: expect.any(String) } });
-  });
-
-  it.each(['{', '[]'])('rejects an invalid JSON body: %s', async (body) => {
-    const response = await validate(body);
-
+    [{ title: '   ' }, 'title: invalid length'],
+    [{ title: 'Task', status: 'invalid' }, 'Invalid status'],
+    [{ title: 'Task', priority: 'invalid' }, 'Invalid priority'],
+    [{ title: 'Task', projectId: 'missing' }, 'Project not found'],
+  ])('rejects invalid task %j', async (body, message) => {
+    const response = await request('/tasks', 'POST', body);
     expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({ error: 'Bad Request' });
+    expect(await response.json()).toEqual({ error: message });
   });
 
-  it('rejects DELETE on the task list', async () => {
-    const response = await request('/api/tasks', { method: 'DELETE' });
-
-    expect(response.status).toBe(405);
-    expect(response.headers.get('Allow')).toBe('GET, OPTIONS');
+  it('filters by status and finds literal text in titles', async () => {
+    const match = await data('/tasks', 201, 'POST', { title: 'Progress 100% ready', status: 'done' });
+    const other = await data('/tasks', 201, 'POST', { title: 'Progress 100x ready' });
+    try {
+      const filtered = await data('/tasks?status=done&q=Progress', 200);
+      expect(filtered.map(t => t.id)).toEqual([match.id]);
+      expect((await data('/tasks?q=%25', 200)).map(t => t.id)).toEqual([match.id]);
+      expect((await request('/tasks?status=invalid')).status).toBe(400);
+    } finally {
+      await request('/tasks/' + match.id, 'DELETE');
+      await request('/tasks/' + other.id, 'DELETE');
+    }
   });
 
-  it('allows a JSON POST preflight from the Vite client', async () => {
-    const response = await request('/api/tasks/validate', {
-      method: 'OPTIONS',
-      headers: {
-        Origin: origin,
-        'Access-Control-Request-Method': 'POST',
-        'Access-Control-Request-Headers': 'content-type',
-      },
-    });
-
+  it('supports preflight and rejects an unrelated origin', async () => {
+    const origin = 'http://localhost:5173';
+    const response = await request('/tasks', 'OPTIONS', undefined, { Origin: origin });
     expect(response.status).toBe(204);
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe(origin);
-    expect(response.headers.get('Access-Control-Allow-Methods')).toContain('POST');
-    expect(response.headers.get('Access-Control-Allow-Headers')).toBe('Content-Type');
-    expect(await response.text()).toBe('');
+    expect(response.headers.get('Access-Control-Allow-Methods')).toContain('PUT');
+    expect((await request('/tasks', 'GET', undefined, { Origin: 'https://example.com' })).status).toBe(403);
+  });
+
+  it('reports malformed JSON, bad content types and unsupported methods', async () => {
+    const invalidJson = await SELF.fetch('http://localhost/api/tasks', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{',
+    });
+    expect(invalidJson.status).toBe(400);
+    expect(await invalidJson.json()).toEqual({ error: 'Invalid JSON' });
+    expect((await request('/tasks', 'POST', { title: 'Task' }, { 'Content-Type': 'text/plain' })).status).toBe(415);
+    const unsupported = await request('/tasks', 'DELETE');
+    expect(unsupported.status).toBe(405);
+    expect(unsupported.headers.get('Allow')).toBe('GET, POST, OPTIONS');
   });
 });
