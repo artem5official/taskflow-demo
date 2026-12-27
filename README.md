@@ -1,4 +1,4 @@
-# TaskFlow — практична робота 2.10
+# TaskFlow — практична робота 2.12
 
 Пухайло Артем, група С-45.
 
@@ -36,3 +36,21 @@ npm run preview
 ```
 
 Для офлайн-перевірки відкрий preview онлайн, дочекайся активації Service Worker і перемкни Network у режим Offline. Після перезавантаження зміни в завданнях і проєктах зберігатимуться локально.
+
+## REST API
+
+Клієнт Vue і далі запускається з кореня репозиторію. Окремий Cloudflare Worker розміщено в каталозі taskflow-api. Для запуску сервера відкрий другий термінал у корені репозиторію:
+
+    cd taskflow-api
+    npm ci
+    npm run dev
+
+Відкрий http://localhost:8787/api/health для перевірки доступності. Worker повертає демонстраційні завдання через GET /api/tasks і GET /api/tasks/{id}. Список підтримує параметри status і q. POST /api/tasks/validate перевіряє JSON і повертає нормалізовані дані.
+
+Для перевірки з клієнта відкрий http://localhost:5173/ та виконай у Chrome DevTools Console:
+
+    const api = await import('/src/services/taskflowApi.js')
+    await api.getTasks({ status: 'done' })
+    await api.validateTask({ title: 'Перевірити API', priority: 'high' })
+
+Тести HTTP-контракту запускаються з папки taskflow-api командою npm test -- --run.
