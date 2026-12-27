@@ -42,6 +42,30 @@
   line-height: 1.6;
 }
 
+.tf3-hero .tf3-hero-action {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 16px;
+  padding: 8px 14px;
+  border: 1px solid #3a6b85;
+  border-radius: 9px;
+  background: #183249;
+  color: var(--taskflow-accent);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.tf3-hero .tf3-hero-action:hover {
+  background: #20435b;
+}
+
+.tf3-hero .tf3-hero-action:focus-visible {
+  outline: 2px solid var(--taskflow-accent);
+  outline-offset: 3px;
+}
+
 .tf3-stat-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
