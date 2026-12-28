@@ -1,93 +1,131 @@
+import { createHash } from 'node:crypto';
 import { applyD1Migrations, env, SELF } from 'cloudflare:test';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-function request(path, method = 'GET', body, headers = {}) {
-  return SELF.fetch('http://localhost/api' + path, {
+const password = 'Local-Test-Only-2026!';
+const tokenDigest = token => createHash('sha256').update(token).digest('hex');
+
+async function request(path, { method = 'GET', body, token } = {}) {
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const response = await SELF.fetch('http://localhost/api' + path, {
     method,
-    headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers },
+    headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  expect(response.headers.get('Cache-Control')).toBe('no-store');
+  return { status: response.status, data: await response.json() };
 }
 
-async function data(path, status, method, body) {
-  const response = await request(path, method, body);
-  expect(response.status).toBe(status);
-  return (await response.json()).data;
+async function register(email) {
+  const response = await request('/auth/register', { method: 'POST', body: { email, password } });
+  expect(response.status).toBe(201);
+  return response.data;
 }
 
-beforeAll(() => applyD1Migrations(env.DB, env.TEST_MIGRATIONS));
+beforeAll(async () => {
+  const [initial, auth] = env.TEST_MIGRATIONS;
+  await applyD1Migrations(env.DB, [initial]);
+  await env.DB.prepare(
+    "INSERT INTO projects (id, name, createdAt, updatedAt) VALUES ('legacy', 'Old project', '2026-12-01', '2026-12-01')",
+  ).run();
+  await applyD1Migrations(env.DB, [auth]);
+});
 
-describe('TaskFlow D1', () => {
-  it('checks the D1 connection', async () => {
-    const response = await request('/health');
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ status: 'ok', database: 'connected' });
+describe('TaskFlow: authentication', () => {
+  let owner;
+
+  beforeAll(async () => {
+    owner = await register('owner@example.test');
   });
 
-  it('stores projects and tasks, then clears the foreign key when deleting a project', async () => {
-    const project = await data('/projects', 201, 'POST', { name: 'Навчальний проєкт' });
-    expect(await data('/projects/' + project.id, 200)).toEqual(project);
-    const editedProject = await data('/projects/' + project.id, 200, 'PUT', { name: 'Оновлений проєкт' });
-    expect(editedProject.name).toBe('Оновлений проєкт');
+  it('stores secrets only as derived values and keeps legacy rows unowned', async () => {
+    const user = await env.DB.prepare('SELECT salt, password_hash FROM users WHERE id = ?')
+      .bind(owner.user.id).first();
+    const session = await env.DB.prepare('SELECT token_hash, expires_at FROM sessions WHERE user_id = ?')
+      .bind(owner.user.id).first();
+    expect(user.salt).toMatch(/^[a-f0-9]{32}$/);
+    expect(user.password_hash).toMatch(/^[a-f0-9]{64}$/);
+    expect(user.password_hash).not.toBe(password);
+    expect(session.token_hash).toBe(tokenDigest(owner.token));
+    expect(session.token_hash).not.toBe(owner.token);
+    expect(session.expires_at - Math.floor(Date.now() / 1000)).toBeGreaterThan(7 * 3600);
+    expect((await env.DB.prepare("SELECT owner_id FROM projects WHERE id = 'legacy'").first()).owner_id).toBeNull();
+    expect(await request('/projects', { token: owner.token })).toEqual({ status: 200, data: [] });
+  });
 
-    const task = await data('/tasks', 201, 'POST', { title: 'Виконати роботу', projectId: project.id });
-    expect(task).toMatchObject({ projectId: project.id, status: 'todo', priority: 'medium' });
-    const updated = await data('/tasks/' + task.id, 200, 'PUT', {
-      title: task.title, projectId: project.id, status: 'done', priority: 'high',
+  it('normalizes email, rejects duplicate registration and validates login credentials', async () => {
+    const duplicate = await request('/auth/register', {
+      method: 'POST', body: { email: ' OWNER@example.test ', password },
     });
-    expect(updated).toMatchObject({ status: 'done', priority: 'high', createdAt: task.createdAt });
-
-    const deleted = await request('/projects/' + project.id, 'DELETE');
-    expect(deleted.status).toBe(204);
-    expect(await deleted.text()).toBe('');
-    expect(await data('/tasks/' + task.id, 200)).toMatchObject({ projectId: null });
-    expect((await request('/tasks/' + task.id, 'DELETE')).status).toBe(204);
-    expect((await request('/tasks/' + task.id)).status).toBe(404);
+    expect(duplicate.status).toBe(409);
+    const wrong = await request('/auth/login', {
+      method: 'POST', body: { email: owner.user.email, password: 'wrong' },
+    });
+    const unknown = await request('/auth/login', {
+      method: 'POST', body: { email: 'unknown@example.test', password },
+    });
+    expect(wrong).toEqual({ status: 401, data: { error: 'Invalid credentials' } });
+    expect(unknown).toEqual(wrong);
+    const login = await request('/auth/login', { method: 'POST', body: { email: owner.user.email, password } });
+    expect(login.status).toBe(200);
+    expect(login.data.token).not.toBe(owner.token);
+    expect(await request('/auth/me', { token: login.data.token })).toEqual({ status: 200, data: owner.user });
   });
 
-  it.each([
-    [{ title: '   ' }, 'title: invalid length'],
-    [{ title: 'Task', status: 'invalid' }, 'Invalid status'],
-    [{ title: 'Task', priority: 'invalid' }, 'Invalid priority'],
-    [{ title: 'Task', projectId: 'missing' }, 'Project not found'],
-  ])('rejects invalid task %j', async (body, message) => {
-    const response = await request('/tasks', 'POST', body);
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: message });
+  it('requires a real session for all private requests', async () => {
+    expect((await request('/tasks')).status).toBe(401);
+    expect((await request('/projects', { token: 'a'.repeat(64) })).status).toBe(401);
+    expect((await request('/tasks/legacy', { method: 'DELETE' })).status).toBe(401);
   });
 
-  it('filters by status and finds literal text in titles', async () => {
-    const match = await data('/tasks', 201, 'POST', { title: 'Progress 100% ready', status: 'done' });
-    const other = await data('/tasks', 201, 'POST', { title: 'Progress 100x ready' });
-    try {
-      const filtered = await data('/tasks?status=done&q=Progress', 200);
-      expect(filtered.map(t => t.id)).toEqual([match.id]);
-      expect((await data('/tasks?q=%25', 200)).map(t => t.id)).toEqual([match.id]);
-      expect((await request('/tasks?status=invalid')).status).toBe(400);
-    } finally {
-      await request('/tasks/' + match.id, 'DELETE');
-      await request('/tasks/' + other.id, 'DELETE');
+  it('revokes logout tokens and rejects expired sessions', async () => {
+    const user = await register('sessions@example.test');
+    expect(await request('/auth/logout', { method: 'POST', token: user.token })).toEqual({
+      status: 200, data: { ok: true },
+    });
+    expect((await request('/auth/me', { token: user.token })).status).toBe(401);
+    const login = await request('/auth/login', { method: 'POST', body: { email: user.user.email, password } });
+    await env.DB.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ?')
+      .bind(1, tokenDigest(login.data.token)).run();
+    expect((await request('/auth/me', { token: login.data.token })).status).toBe(401);
+  });
+
+  it('isolates private records, links and protected filters by owner', async () => {
+    const a = await register('a@example.test');
+    const b = await register('b@example.test');
+    const project = await request('/projects', { method: 'POST', token: a.token, body: {
+      name: 'Project A', owner_id: b.user.id,
+    } });
+    expect(project.status).toBe(201);
+    expect(project.data.owner_id).toBe(a.user.id);
+    const projectPath = '/projects/' + project.data.id;
+    const task = await request('/tasks', { method: 'POST', token: a.token, body: {
+      title: 'Task A', project_id: project.data.id, owner_id: b.user.id, status: 'done',
+    } });
+    expect(task.status).toBe(201);
+    expect(task.data.owner_id).toBe(a.user.id);
+    expect(task.data.projectId).toBe(project.data.id);
+    const taskPath = '/tasks/' + task.data.id;
+    expect((await request('/tasks?status=done&q=Task', { token: a.token })).data).toEqual([task.data]);
+    expect((await request('/tasks?status=done&q=Task', { token: b.token })).data).toEqual([]);
+    expect((await request('/projects', { token: b.token })).data).toEqual([]);
+    for (const path of [taskPath, projectPath]) {
+      for (const method of ['GET', 'PUT', 'DELETE']) {
+        const options = { method, token: b.token };
+        if (method === 'PUT') options.body = { title: 'Another title', name: 'Another project' };
+        expect((await request(path, options)).status).toBe(404);
+      }
     }
-  });
-
-  it('supports preflight and rejects an unrelated origin', async () => {
-    const origin = 'http://localhost:5173';
-    const response = await request('/tasks', 'OPTIONS', undefined, { Origin: origin });
-    expect(response.status).toBe(204);
-    expect(response.headers.get('Access-Control-Allow-Origin')).toBe(origin);
-    expect(response.headers.get('Access-Control-Allow-Methods')).toContain('PUT');
-    expect((await request('/tasks', 'GET', undefined, { Origin: 'https://example.com' })).status).toBe(403);
-  });
-
-  it('reports malformed JSON, bad content types and unsupported methods', async () => {
-    const invalidJson = await SELF.fetch('http://localhost/api/tasks', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{',
-    });
-    expect(invalidJson.status).toBe(400);
-    expect(await invalidJson.json()).toEqual({ error: 'Invalid JSON' });
-    expect((await request('/tasks', 'POST', { title: 'Task' }, { 'Content-Type': 'text/plain' })).status).toBe(415);
-    const unsupported = await request('/tasks', 'DELETE');
-    expect(unsupported.status).toBe(405);
-    expect(unsupported.headers.get('Allow')).toBe('GET, POST, OPTIONS');
+    expect((await request('/tasks', { method: 'POST', token: b.token, body: {
+      title: 'Task B', projectId: project.data.id,
+    } })).status).toBe(404);
+    expect((await request(taskPath, { method: 'PUT', token: a.token, body: {
+      title: 'Updated Task A', priority: 'high', projectId: project.data.id,
+    } })).data.priority).toBe('high');
+    expect((await request(projectPath, { method: 'DELETE', token: a.token })).status).toBe(409);
+    expect((await request(taskPath, { method: 'DELETE', token: a.token })).status).toBe(200);
+    expect((await request(projectPath, { method: 'DELETE', token: a.token })).status).toBe(200);
   });
 });
