@@ -2,10 +2,12 @@
 import { ref } from 'vue';
 import { useAuthStore } from '../store/auth.js';
 import { projectsApi, tasksApi } from '../services/secureApi.js';
+import KanbanPage from './KanbanPage.vue';
 import ServerDataWorkspace from './ServerDataWorkspace.vue';
 
 const auth = useAuthStore();
 const exiting = ref(false);
+const showingBoard = ref(true);
 const logoutError = ref('');
 
 async function logout() {
@@ -28,10 +30,16 @@ async function logout() {
         <h1 id="workspace-heading">Приватний простір</h1>
         <p>{{ auth.user.email }}</p>
       </div>
-      <button :disabled="exiting" @click="logout">{{ exiting ? 'Вихід…' : 'Вийти' }}</button>
+      <div class="workspace-actions">
+        <button type="button" @click="showingBoard = !showingBoard">
+          {{ showingBoard ? 'Завдання і проєкти' : 'До дошки' }}
+        </button>
+        <button type="button" :disabled="exiting" @click="logout">{{ exiting ? 'Вихід…' : 'Вийти' }}</button>
+      </div>
     </header>
     <p v-if="logoutError" class="workspace-error" role="alert">{{ logoutError }}</p>
-    <ServerDataWorkspace :projects-api="projectsApi" :tasks-api="tasksApi" />
+    <KanbanPage v-if="showingBoard" :owner="auth.user.id" />
+    <ServerDataWorkspace v-else :projects-api="projectsApi" :tasks-api="tasksApi" />
   </section>
 </template>
 
@@ -51,6 +59,7 @@ async function logout() {
 .workspace-header h1, .workspace-header p { margin: 0; overflow-wrap: anywhere; }
 .workspace-header h1 { font-size: 25px; }
 .workspace-header p { margin-top: 5px; color: #aabed5; }
+.workspace-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .workspace-header button {
   min-height: 44px;
   padding: 8px 16px;

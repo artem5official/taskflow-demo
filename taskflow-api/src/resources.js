@@ -91,7 +91,8 @@ async function update(db, resource, id, owner, input) {
     }
     throw new HttpError(404, 'Not found');
   }
-  return json(row);
+  // SQLite RETURNING precedes AFTER triggers.
+  return json(resource === 'tasks' ? await ownedRecord(db, resource, id, owner) ?? row : row);
 }
 
 async function remove(db, resource, id, owner) {
