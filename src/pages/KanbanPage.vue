@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { enqueue, readBoard, settle } from '../services/boardDb.js';
 import { syncBoard } from '../services/syncBoard.js';
+import { isStatusConflict } from '../services/statusConflict.js';
 
 const props = defineProps({ owner: { type: String, required: true } });
 const columns = [
@@ -16,6 +17,7 @@ const busy = ref(false);
 const error = ref('');
 const pendingByCard = computed(() => new Map(board.value.pending.map(edit => [edit.taskId, edit])));
 const issues = computed(() => board.value.pending.filter(edit => edit.issue));
+const conflictCount = computed(() => board.value.pending.filter(isStatusConflict).length);
 const cards = computed(() => board.value.cards.map(card => {
   const edit = pendingByCard.value.get(card.id);
   return {
@@ -104,7 +106,10 @@ onUnmounted(() => {
     <div class="board-toolbar">
       <div>
         <h2 id="board-title">Kanban-дошка</h2>
-        <p role="status">{{ online ? 'Онлайн' : 'Офлайн' }} · У черзі {{ board.pending.length }}</p>
+        <p role="status">
+          {{ online ? 'Онлайн' : 'Офлайн' }} · У черзі {{ board.pending.length }}
+          · Конфліктів {{ conflictCount }}
+        </p>
       </div>
       <button type="button" :disabled="busy || !online" @click="sync">
         {{ busy && online ? 'Синхронізація…' : 'Синхронізувати' }}

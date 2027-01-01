@@ -18,9 +18,12 @@ export async function syncBoard(owner) {
         }, token);
         decisions.push({ edit });
       } catch (error) {
-        if (error.status === 409) decisions.push({ edit, issue: 'Статус змінився на іншому пристрої.' });
-        else if (error.status === 404) decisions.push({ edit, issue: 'Завдання більше недоступне.' });
-        else throw error;
+        const issueStatus = error.status;
+        if (issueStatus !== 409 && issueStatus !== 404) throw error;
+        const issue = issueStatus === 409
+          ? 'Статус змінився на іншому пристрої.'
+          : 'Завдання більше недоступне.';
+        decisions.push({ edit, issue, issueStatus });
       }
     }
 
